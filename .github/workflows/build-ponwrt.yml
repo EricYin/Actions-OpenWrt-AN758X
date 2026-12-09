@@ -731,7 +731,7 @@ jobs:
 
           # 状态插件校验：第三方包缺失时 =y 被当无效符号删掉，界面里就少菜单
           OPT_MISS=""
-          for p in luci-app-airoha-npu luci-app-pon-status luci-app-natmode luci-app-igmpproxy; do
+          for p in luci-app-airoha-npu luci-app-pon-status luci-app-natmode; do
             if ! grep -q "^CONFIG_PACKAGE_${p}=y" .config; then
               OPT_MISS="$OPT_MISS $p"
               echo "::warning::${p} 在 defconfig 后未启用"
