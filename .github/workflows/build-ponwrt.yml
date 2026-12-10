@@ -39,6 +39,9 @@ env:
   PRIVATE_REPO_BRANCH: ${{ github.event.inputs.private_repo_branch || 'main' }}
   FTTR_LUCI_REPO: ${{ github.event.inputs.fttr_luci_repo || 'LazuliKao/luci-app-fttr' }}
   FTTR_LUCI_BRANCH: ${{ github.event.inputs.fttr_luci_branch || 'main' }}
+  WRT_THEME: argon
+  WRT_NAME: HM2004DU
+  WRT_IP: 192.168.50.1
 
 on:
   repository_dispatch:
