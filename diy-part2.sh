@@ -42,9 +42,9 @@ if [ -f "$CFG" ]; then
   echo "✅ config_generate 默认时区 -> CST-8 / Asia/Shanghai"
 
   #修改默认IP地址
-  sed -i "s/192\.168\.[0-9]*\.[0-9]*/$WRT_IP/g" $CFG_FILE
+  sed -i "s/192\.168\.[0-9]*\.[0-9]*/$WRT_IP/g" $CFG
   #修改默认主机名
-  sed -i "s/hostname='.*'/hostname='$WRT_NAME'/g" $CFG_FILE
+  sed -i "s/hostname='.*'/hostname='$WRT_NAME'/g" $CFG
 else
   echo "::warning::未找到 $CFG，跳过默认值修改"
 fi
