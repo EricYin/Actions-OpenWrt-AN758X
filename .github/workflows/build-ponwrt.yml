@@ -39,7 +39,9 @@ env:
   PRIVATE_REPO_BRANCH: ${{ github.event.inputs.private_repo_branch || 'main' }}
   FTTR_LUCI_REPO: ${{ github.event.inputs.fttr_luci_repo || 'LazuliKao/luci-app-fttr' }}
   FTTR_LUCI_BRANCH: ${{ github.event.inputs.fttr_luci_branch || 'main' }}
-
+  WRT_THEME: argon
+  WRT_NAME: HM2004DU
+  WRT_IP: 192.168.50.1
 on:
   repository_dispatch:
   workflow_dispatch:
@@ -67,7 +69,7 @@ on:
       profile:
         description: '机型 profile (all=全机型编译)'
         required: true
-        default: 'fiberhome_an4475-g2'
+        default: 'h3c_hm2004-du'
         type: choice
         options:
           - fiberhome_hg5585f-cu
@@ -94,7 +96,7 @@ on:
       opt_chacha:
         description: 'ChaCha20-Poly1305 NEON（Xray / sing-box / WireGuard 推荐）。注：机型 configs 里 chacha20 三个包本就默认 =y，此开关主要额外带 gcm/ccm/ctr/xts'
         required: false
-        default: '0'
+        default: '1'
         type: choice
         options:
           - '0'
@@ -736,7 +738,7 @@ jobs:
 
           # 状态插件校验：第三方包缺失时 =y 被当无效符号删掉，界面里就少菜单
           OPT_MISS=""
-          for p in luci-app-airoha-npu luci-app-pon-status luci-app-natmode luci-app-igmpproxy; do
+          for p in luci-app-airoha-npu luci-app-pon-status luci-app-natmode; do
             if ! grep -q "^CONFIG_PACKAGE_${p}=y" .config; then
               OPT_MISS="$OPT_MISS $p"
               echo "::warning::${p} 在 defconfig 后未启用"

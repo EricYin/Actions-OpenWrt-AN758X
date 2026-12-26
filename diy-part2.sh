@@ -11,6 +11,12 @@ echo "=========================================="
 echo "默认值定制：时区 + 5G WiFi (diy-part2.sh)"
 echo "=========================================="
 
+find ./feeds/luci/collections/ -type f -name "Makefile" -exec sed -i "/attendedsysupgrade/d" {} +
+#修改默认主题
+find ./feeds/luci/collections/ -type f -name "Makefile" -exec sed -i "s/luci-theme-bootstrap/luci-theme-$WRT_THEME/g" {} +
+#修改immortalwrt.lan关联IP
+find ./feeds/luci/modules/luci-mod-system/ -type f -name "flash.js" -exec sed -i "s/192\.168\.[0-9]*\.[0-9]*/$WRT_IP/g" {} +
+
 # 5G 无线参数（编译期常量，写进生成的 uci-defaults 脚本）
 WIFI_5G_COUNTRY="${WIFI_5G_COUNTRY:-CN}"       # 国家代码（CN = 中国）
 WIFI_5G_CHANNEL="${WIFI_5G_CHANNEL:-auto}"     # 信道（auto = 自动选择）
@@ -25,6 +31,7 @@ FW_DESC_SUFFIX="${FW_DESC_SUFFIX:-}"
 echo "配置：5G country=$WIFI_5G_COUNTRY channel=$WIFI_5G_CHANNEL htmode=$WIFI_5G_HTMODE fallback=$WIFI_5G_FALLBACK"
 echo "配置：FW_AUTHOR=$FW_AUTHOR"
 
+
 # 1. 改 config_generate 默认值（首次开机生成的 /etc/config/system）
 CFG="package/base-files/files/bin/config_generate"
 
@@ -33,6 +40,11 @@ if [ -f "$CFG" ]; then
   sed -i "s/option timezone.*/option timezone 'CST-8'/" "$CFG"
   sed -i "s/option zonename.*/option zonename 'Asia\/Shanghai'/" "$CFG"
   echo "✅ config_generate 默认时区 -> CST-8 / Asia/Shanghai"
+
+  #修改默认IP地址
+  sed -i "s/192\.168\.[0-9]*\.[0-9]*/$WRT_IP/g" $CFG
+  #修改默认主机名
+  sed -i "s/hostname='.*'/hostname='$WRT_NAME'/g" $CFG
 else
   echo "::warning::未找到 $CFG，跳过默认值修改"
 fi
