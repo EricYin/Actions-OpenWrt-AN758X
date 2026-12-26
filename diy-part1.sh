@@ -578,6 +578,63 @@ for d in "$PKG_DIR"/*; do
     echo "✅ 已移除重复嵌套目录: $n/$n"
   fi
 done
+
+# =========================================================
+# Rust include 旧路径的【全树】修复（新布局）—— 对所有 PROFILE 生效
+#
+# immortalwrt 把 Rust 工具链迁到主仓后 feeds/packages/lang/rust/ 已消失，但
+# 多个包仍硬 include 旧路径，make 解析阶段直接报：
+#   make[2]: *** No rule to make target '.../feeds/packages/lang/rust/rust-package.mk'. Stop.
+# 已知命中：
+#   feeds/pon_userspace/airoha-ponctl/Makefile      （12 份 config 全 =y 的 PON 关键包）
+#   feeds/pon_userspace/airoha-pon-daemons/Makefile
+#   package/custom/openwrt-fttr/Makefile           （FTTR 链，仅两个 FTTR 机型会拷进来）
+#
+# ⚠ 必须放在这里（文件末尾、所有 package/custom 拷贝之后），且不能包进 FTTR
+#   条件块：那段只对 h3c_hm2004-du / fiberhome_an4475-g2 执行，其余 10 个机型
+#   会跳过，于是批量构建里只有 AN4475-G2 能过（run 51486798734 的实测现象）。
+#   统一改成 $(INCLUDE_DIR)/rust-package.mk（= $(TOPDIR)/include/rust-package.mk），
+#   该文件由源码树自带，且会连带 include 同目录的 rust-values.mk。
+#   只扫实体目录：package/feeds/* 是指向 feeds/* 的符号链接，改 feeds 即可。
+# =========================================================
+if [ -f include/rust-package.mk ]; then
+  OLD_RUST_MK='$(TOPDIR)/feeds/packages/lang/rust/rust-package.mk'
+  NEW_RUST_MK='$(INCLUDE_DIR)/rust-package.mk'
+  export OLD_RUST_MK NEW_RUST_MK
+
+  RUST_MK_SCAN=""
+  for d in package/custom feeds; do [ -d "$d" ] && RUST_MK_SCAN="$RUST_MK_SCAN $d"; done
+
+  if [ -n "$RUST_MK_SCAN" ]; then
+    RUST_MK_LIST=$(find -L $RUST_MK_SCAN -type f \( -name Makefile -o -name '*.mk' \) \
+                     -exec grep -lF "$OLD_RUST_MK" {} + 2>/dev/null | sort -u || true)
+    if [ -n "$RUST_MK_LIST" ]; then
+      echo "   Rust 旧路径全树改写，命中 $(printf '%s\n' "$RUST_MK_LIST" | wc -l) 个文件:"
+      printf '%s\n' "$RUST_MK_LIST" | sed 's/^/     /'
+      while IFS= read -r f; do
+        [ -n "$f" ] || continue
+        perl -pi -e 'BEGIN { $o = quotemeta($ENV{"OLD_RUST_MK"}); $n = $ENV{"NEW_RUST_MK"}; } s/$o/$n/g' "$f"
+      done <<< "$RUST_MK_LIST"
+    fi
+
+    LEFT=$(find -L $RUST_MK_SCAN -type f \( -name Makefile -o -name '*.mk' \) \
+             -exec grep -lF "$OLD_RUST_MK" {} + 2>/dev/null | sort -u || true)
+    if [ -n "$LEFT" ]; then
+      echo "::error::以下文件仍 include 旧 rust 路径（编译阶段必然报 No rule to make target）:"
+      printf '%s\n' "$LEFT" | sed 's/^/     /'
+      exit 1
+    fi
+    FTTR_MK="$PKG_DIR/openwrt-fttr/Makefile"
+    if [ -f "$FTTR_MK" ] && ! grep -qF "$NEW_RUST_MK" "$FTTR_MK"; then
+      echo "::error::openwrt-fttr/Makefile 没有切到 \$(INCLUDE_DIR)/rust-package.mk，检查上游是否换了 include 写法"
+      exit 1
+    fi
+    [ -n "$RUST_MK_LIST" ] && echo "✅ Rust include 已全部切到 \$(INCLUDE_DIR)/rust-package.mk（全树，所有机型生效）"
+  fi
+else
+  echo "   Rust: 旧布局或源码树未跟进迁移，跳过 include 全树改写"
+fi
+
 # ---------------------------------------------------------
 # 让新包进入索引
 # ⚠ 判据是 tmp/.packageinfo，不是 package/feeds/custom。
@@ -796,61 +853,5 @@ for kconf in target/linux/airoha/*/config-6.*; do
     echo "✅ $kconf 补 $ksym（Kconfig 里是 NEW，不补就会在 CI 里被 conf 追问）"
   done <<< "$KERNEL_CONFIG_FIX"
 done
-
-# =========================================================
-# Rust include 旧路径的【全树】修复（新布局）—— 对所有 PROFILE 生效
-#
-# immortalwrt 把 Rust 工具链迁到主仓后 feeds/packages/lang/rust/ 已消失，但
-# 多个包仍硬 include 旧路径，make 解析阶段直接报：
-#   make[2]: *** No rule to make target '.../feeds/packages/lang/rust/rust-package.mk'. Stop.
-# 已知命中：
-#   feeds/pon_userspace/airoha-ponctl/Makefile      （12 份 config 全 =y 的 PON 关键包）
-#   feeds/pon_userspace/airoha-pon-daemons/Makefile
-#   package/custom/openwrt-fttr/Makefile           （FTTR 链，仅两个 FTTR 机型会拷进来）
-#
-# ⚠ 必须放在这里（文件末尾、所有 package/custom 拷贝之后），且不能包进 FTTR
-#   条件块：那段只对 h3c_hm2004-du / fiberhome_an4475-g2 执行，其余 10 个机型
-#   会跳过，于是批量构建里只有 AN4475-G2 能过（run 51486798734 的实测现象）。
-#   统一改成 $(INCLUDE_DIR)/rust-package.mk（= $(TOPDIR)/include/rust-package.mk），
-#   该文件由源码树自带，且会连带 include 同目录的 rust-values.mk。
-#   只扫实体目录：package/feeds/* 是指向 feeds/* 的符号链接，改 feeds 即可。
-# =========================================================
-if [ -f include/rust-package.mk ]; then
-  OLD_RUST_MK='$(TOPDIR)/feeds/packages/lang/rust/rust-package.mk'
-  NEW_RUST_MK='$(INCLUDE_DIR)/rust-package.mk'
-  export OLD_RUST_MK NEW_RUST_MK
-
-  RUST_MK_SCAN=""
-  for d in package/custom feeds; do [ -d "$d" ] && RUST_MK_SCAN="$RUST_MK_SCAN $d"; done
-
-  if [ -n "$RUST_MK_SCAN" ]; then
-    RUST_MK_LIST=$(find -L $RUST_MK_SCAN -type f \( -name Makefile -o -name '*.mk' \) \
-                     -exec grep -lF "$OLD_RUST_MK" {} + 2>/dev/null | sort -u || true)
-    if [ -n "$RUST_MK_LIST" ]; then
-      echo "   Rust 旧路径全树改写，命中 $(printf '%s\n' "$RUST_MK_LIST" | wc -l) 个文件:"
-      printf '%s\n' "$RUST_MK_LIST" | sed 's/^/     /'
-      while IFS= read -r f; do
-        [ -n "$f" ] || continue
-        perl -pi -e 'BEGIN { $o = quotemeta($ENV{"OLD_RUST_MK"}); $n = $ENV{"NEW_RUST_MK"}; } s/$o/$n/g' "$f"
-      done <<< "$RUST_MK_LIST"
-    fi
-
-    LEFT=$(find -L $RUST_MK_SCAN -type f \( -name Makefile -o -name '*.mk' \) \
-             -exec grep -lF "$OLD_RUST_MK" {} + 2>/dev/null | sort -u || true)
-    if [ -n "$LEFT" ]; then
-      echo "::error::以下文件仍 include 旧 rust 路径（编译阶段必然报 No rule to make target）:"
-      printf '%s\n' "$LEFT" | sed 's/^/     /'
-      exit 1
-    fi
-    FTTR_MK="$PKG_DIR/openwrt-fttr/Makefile"
-    if [ -f "$FTTR_MK" ] && ! grep -qF "$NEW_RUST_MK" "$FTTR_MK"; then
-      echo "::error::openwrt-fttr/Makefile 没有切到 \$(INCLUDE_DIR)/rust-package.mk，检查上游是否换了 include 写法"
-      exit 1
-    fi
-    [ -n "$RUST_MK_LIST" ] && echo "✅ Rust include 已全部切到 \$(INCLUDE_DIR)/rust-package.mk（全树，所有机型生效）"
-  fi
-else
-  echo "   Rust: 旧布局或源码树未跟进迁移，跳过 include 全树改写"
-fi
 
 echo "🎉 diy-part1.sh 执行完毕"
