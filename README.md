@@ -27,7 +27,6 @@
 | `diy-part1.sh` | feeds 装完后拉取 / 拷贝可选包到 `package/custom`，重建包索引 |
 | `diy-part2.sh` | 时区、5G 无线、概览页 CPU 行、固件版本后缀、加密可选包 |
 | `files/` | 覆盖进源码树的 `/sbin/cpuusage`、`/sbin/tempinfo` 与 `uci-defaults` 脚本 |
-| `packages/` | 随仓库携带的 `xxeasymesh` 2.0.3 与 `luci-app-xxeasymesh`（aarch64 预编译，无源码仓） |
 | `scripts/` | 缓存、defconfig、host/Rust 预编译、cargo 补丁、LuCI 补丁、凭证 askpass 等 |
 
 ## 快速开始
@@ -99,11 +98,13 @@
 
 `diy-part1.sh` 负责把包放进 `package/custom` 并重建索引（`make prepare-tmpinfo`），**是否编进固件由 `configs/<profile>.config` 里的 `CONFIG_PACKAGE_xxx=y` 决定**。脚本头部明确要求改两处：关开关时同步把对应配置行删掉或改成 `# ... is not set`；只改脚本，`defconfig` 会静默剔除 `=y`；只改配置，会白 clone 一个仓库。
 
-默认 `true` 的开关：`ADD_AIROHA_NPU`、`ADD_LUCI_APP`、`ADD_PASSWALL`、`ADD_OPENCLASH`（⚠ 拖 Ruby/Rust，编译极慢）、`ADD_MOSDNS`、`ADD_LUCKY`、`ADD_TAILSCALE`、`ADD_OPENLIST`、`ADD_SMARTDNS`、`ADD_EASYTIER`、`ADD_POWEROFF`、`ADD_OWQ_WOL`、`ADD_WATCHDOG`、`ADD_TASKPLAN`、`ADD_OAF`、`ADD_XXEASYMESH`，以及 FTTR 系列。
+默认 `true` 的开关：`ADD_AIROHA_NPU`、`ADD_LUCI_APP`、`ADD_PASSWALL`、`ADD_OPENCLASH`（⚠ 拖 Ruby/Rust，编译极慢）、`ADD_MOSDNS`、`ADD_LUCKY`、`ADD_TAILSCALE`、`ADD_OPENLIST`、`ADD_SMARTDNS`、`ADD_EASYTIER`、`ADD_POWEROFF`、`ADD_OWQ_WOL`、`ADD_WATCHDOG`、`ADD_TASKPLAN`、`ADD_OAF`、`ADD_ZMESH`、`ADD_ZMESH_AGENT`，以及 FTTR 系列。
 
 默认 `false`：`ADD_FLUENT` / `ADD_FLUENT_LITE` / `ADD_FLUENT_DASH`（Fluent 主题三选一，lite 与 fluent 互斥）。
 
-当前 12 份 config 里实际 `=y` 的通用第三方包只有：`luci-app-airoha-npu`、`luci-app-pon-status`、`luci-app-natmode`、`luci-app-igmpproxy`、`xxeasymesh`、`luci-app-xxeasymesh`；`luci-app-ledpanel` 仅 AN4475-G2，`luci-app-fttr-bootsel` 仅 HM2004-DU。PassWall / OpenClash / DNS / VPN 等可选插件在配置第 19 节默认注释，`Validate configuration` 对 `luci-app-passwall` / `xray-core` / `sing-box` 未启用只给 warning。
+ZMesh 相关包由 `diy-part1.sh` 从 [xxxpush/xxmesh](https://github.com/xxxpush/xxmesh)（`zmesh/` + `luci-app-zmesh/`）与 [xxxpush/xxmesh-agent](https://github.com/xxxpush/xxmesh-agent)（`zmesh-agent/`）拉取到 `package/custom`；12 份 config 均已启用 `zmeshd-ir`、`zmeshd`、`zmesh-ctl`、`luci-app-zmesh` 与 `zmesh-agent`（Agent 走标准 OpenWrt 后端 `CONFIG_ZMESH_AGENT_MOD_ZWRT=y`，不编入 QWRT 兼容层）。
+
+当前 12 份 config 里实际 `=y` 的通用第三方包只有：`luci-app-airoha-npu`、`luci-app-pon-status`、`luci-app-natmode`、`luci-app-igmpproxy`、`zmeshd-ir`、`zmeshd`、`zmesh-ctl`、`luci-app-zmesh`、`zmesh-agent`；`luci-app-ledpanel` 仅 AN4475-G2，`luci-app-fttr-bootsel` 仅 HM2004-DU。PassWall / OpenClash / DNS / VPN 等可选插件在配置第 19 节默认注释，`Validate configuration` 对 `luci-app-passwall` / `xray-core` / `sing-box` 未启用只给 warning。
 
 
 ## 构建流程与校验
@@ -174,7 +175,7 @@ NPU 固件由 ponwrt 自带 `linux-firmware` 提供，不在本仓库，工作�
 - `AN4475-G2` 必须 `source=fork`；两份 FTTR 配置的平台 feature 必须二选一。
 - `USE_CCACHE` 默认 `false`，缓存路径里的 `.ccache` 多数时候是空目录；想开要在 workflow 里改 `env`，流程会自动补装 `tools/ccache` 并做兜底。
 - 单机型 Release 是滚动页且固件名带时间戳，同名新包会累积，需要手动清理或靠旧 tag 清理策略；批量流程有 `prune_release` 兜底。
-- XxEasyMesh 的 `xxeasymeshd` 是 7.4 MiB 预编译二进制，装不进小 flash 的机型就把 `ADD_XXEASYMESH` 和两份配置里的 `=y` 一起关掉。
+- ZMesh / ZMesh Agent 源码分别拉自 `xxxpush/xxmesh` 与 `xxxpush/xxmesh-agent`；小 flash 机型要精简时把 `ADD_ZMESH` / `ADD_ZMESH_AGENT` 改成 `false`，并同步删掉 `configs/<机型>.config` 里对应 `CONFIG_PACKAGE_zmesh*=y` 行（或改 `# ... is not set`）。
 
 
 ## 致谢
@@ -184,6 +185,6 @@ NPU 固件由 ponwrt 自带 `linux-firmware` 提供，不在本仓库，工作�
 - [VIKINGYFY/OpenWRT-CI](https://github.com/VIKINGYFY/OpenWRT-CI) — 滚动构建缓存方案
 - [LazuliKao/openwrt-fttr](https://github.com/LazuliKao/openwrt-fttr)、[LazuliKao/luci-app-fttr](https://github.com/LazuliKao/luci-app-fttr) — FTTR 后端与前端
 - [Enceka/luci-app-airoha-npu](https://github.com/Enceka/luci-app-airoha-npu)、`qwe-qaq/luci-app` — Airoha 状态页与 LuCI 插件
-- XxEasyMesh 2.0.3 — 随仓库分发的 aarch64 预编译包
+- [xxxpush/xxmesh](https://github.com/xxxpush/xxmesh)、[xxxpush/xxmesh-agent](https://github.com/xxxpush/xxmesh-agent) — ZMesh 控制端 / LuCI 与受控微代理
 
 刷机有变砖风险，请先备份原厂 flash 与 PON / 校准数据。
