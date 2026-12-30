@@ -149,7 +149,7 @@ NPU 固件由 ponwrt 自带 `linux-firmware` 提供，不在本仓库，工作�
 
 - 多数 AN7581 机型：`airoha-en7581-npu-firmware=y`；
 - WiFi 6（MT7916）机型：`airoha-en7581-mt7916-npu-firmware=y`；
-- AN4475-G2（WiFi 7 / MT7996）：`airoha-en7581-mt7996-npu-firmware=y`；
+- AN4475-G2（WiFi 7 / MT7996）：`airoha-en7581-mt7990-npu-firmware=y`；
 - HM2004-DU 与 AN4475-G2 都把通用 `airoha-en7581-npu-firmware` 写成 `=n`，只留对应 WiFi offload 固件；AN4475 的 `CONFIG_FTTR_NPU=y` 依赖的就是 mt7996 那份。
 
 排查时看内核日志与 `/lib/firmware/airoha/` 下的文件即可；固件缺失通常表现为驱动 deferred probe。
