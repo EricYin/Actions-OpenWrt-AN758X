@@ -18,6 +18,7 @@ mkdir -p "$PKG_DIR"
 #   故只拷 luci 前端，本体一律用 feeds 的。
 # 温度不走插件：autocore 的 /sbin/tempinfo 提供（见 files/sbin/tempinfo）
 # ---------------------------------------------------------
+ADD_HOMEPROXY=true      # luci-app-homeproxy（只用 feeds 的 sing-box 本体）
 ADD_AIROHA_NPU=true # luci-app-airoha-npu：Airoha SoC 状态页（NPU/CPU/Frame Engine/PPE）
 ADD_FLUENT=false        # luci-theme-fluent：Fluent 2 风格主题
 ADD_FLUENT_LITE=false  # luci-theme-fluent-lite：轻量版（与 fluent 互斥，二选一）
@@ -82,6 +83,23 @@ clone() {  # clone <url> <dir> [branch]
   echo "::error::克隆失败: $url"
   return 1
 }
+
+# --- homeproxy ---
+# ⚠ 仓库 legacy 分支下包在同名子目录里，且可能附带其他组件，只拷 luci-app-homeproxy 子目录
+if [ "$ADD_HOMEPROXY" = "true" ]; then
+  HP_TMP="$(mktemp -d)/hp"
+  if clone https://github.com/EricYin/luci-app-homeproxy "$HP_TMP" legacy \
+     && [ -f "$HP_TMP/luci-app-homeproxy/Makefile" ]; then
+    rm -rf "$PKG_DIR/luci-app-homeproxy"
+    cp -r "$HP_TMP/luci-app-homeproxy" "$PKG_DIR/"
+    echo "✅ 已拷贝: luci-app-homeproxy (版本 $(grep -m1 '^PKG_VERSION' "$PKG_DIR/luci-app-homeproxy/Makefile" 2>/dev/null | sed 's/PKG_VERSION:=//'))"
+  else
+    echo "::error::luci-app-homeproxy 拉取失败或目录结构不符"
+    exit 1
+  fi
+  rm -rf "$HP_TMP"
+fi
+
 # =========================================================
 # qwe-qaq/luci-app —— monorepo，五个 LuCI 插件：
 #   luci-app-natmode / luci-app-pon-status / luci-app-igmpproxy /
@@ -671,6 +689,7 @@ if [ -n "$(ls -A "$PKG_DIR" 2>/dev/null)" ]; then
   fi
 
   # 与 configs/*.config 里 =y 的包一一对应；没进索引的会被 defconfig 静默剔除。
+  [ "$ADD_HOMEPROXY" = "true" ] && REQUIRED="$REQUIRED luci-app-homeproxy"
   [ "$ADD_FLUENT"    = "true" ] && REQUIRED="$REQUIRED luci-theme-fluent"
   [ "$ADD_OPENCLASH" = "true" ] && REQUIRED="$REQUIRED luci-app-openclash"
   [ "$ADD_PASSWALL"  = "true" ] && REQUIRED="$REQUIRED luci-app-passwall"
